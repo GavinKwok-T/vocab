@@ -7,5 +7,5 @@ window.VOCAB_CONFIG={
     "name": "词汇本页面",
     "email": "312431914+GavinKwok-T@users.noreply.github.com"
   },
-  "version": "2026-12-01.0dac703"
+  "version": "2026-12-01.740da77"
 };

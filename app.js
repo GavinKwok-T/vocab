@@ -176,6 +176,12 @@
     for(const d of days.concat(classes)) for(const g of d.groups||[]) for(const x of g.words||[]) if(x.w===w.w) return x;
     return (errors&&errors.words||[]).find(x=>x.w===w.w)||null;   /* essay words live only in the error book */
   }
+  /* the card an error-book word came from (its Day or class card, named by w.day), else cardFor's pick */
+  function srcCard(w){
+    const d=w.day?days.concat(classes).find(x=>x.id===w.day):null;
+    for(const g of d&&d.groups||[]) for(const x of g.words||[]) if(x.w===w.w) return x;
+    return cardFor(w);
+  }
   function posHtml(w){ const p=posOf(w); return p?`<span class="pos">${esc(p.split('/').map(x=>POS[x]||x).join(' · '))}</span>`:''; }
   function ipaHtml(w,covered){
     const x=ipaOf(w); if(!x) return '';
@@ -452,12 +458,13 @@
     const s=Math.max(0,Math.min(3,streakOf(w))), dd=w.day?` data-day="${esc(w.day)}"`:'';
     let det='';
     if(open){
-      const c=cardFor(w)||{}, exw=w.ex?w:c, src=srcOf(w);
+      const c=cardFor(w)||{}, sc=srcCard(w)||c, exw=w.ex?w:c, src=srcOf(w);
       det=`<div class="det">
         <div class="wline">${posHtml(w)}${ipaHtml(w,coverEn)}</div>
         ${w.wrong?`<span class="wrong${cover(coverEn,'en','点开看错误记录')}"><span>${esc(w.wrong)}</span></span>`:''}
         ${w.tip?`<span class="tip${cover(coverEn||coverZh,mode,'点开看说明')}"><span>${esc(w.tip)}</span></span>`:''}
         ${exw&&exw.ex?`<span class="exp${cover(coverEn,'en','点开看例句')}"><span>${exPlain(exw)}</span></span>`:''}
+        ${xtraHtml(sc,'syn','近义',coverEn||coverZh)}${xtraHtml(sc,'ant','反义',coverEn||coverZh)}
         <div class="meta-row">${src==='other'?`<span class="note">${esc(srcLabel('other'))}</span>`:`<button class="src-go" data-go="${src==='class'?'cls':'day'}:${esc(w.day)}">${esc(srcLabel(w.day))} ›</button>`}<button class="unmiss" data-unmiss="${esc(w.w)}">已掌握，移出</button></div>
       </div>`;
     }
@@ -1244,7 +1251,7 @@
     phrases:['短语',['这里是常用短语：每个词都认识，连在一起意思却猜不出来。第一级全由简单词组成；后面几组是课上、听力练习和每日单词里碰到的短语。','短语不进每晚测验，有空就翻一组。看完一组点“这组学完了”，“今天”页会接着提醒下一组；点错了再点一次就取消。','学法：点上面的“遮中文”，先看英文、点喇叭听，说出意思，再点灰块核对。','卡片下面的“记法”写着什么时候用、容易和什么弄混。']],
     quiz:['每晚测验',['像一张卷子：看中文写英文，回车跳到下一题，交卷前可以随便改。','中途可以点“先停在这里”，回来接着写。','交卷后才显示对错。等右上角显示“已同步”，再回到 AI 的会话说“考完了”。','判分严格：多一个 s、少一个连字符都算错。']],
     practice:['拼写练习',['看中文或听发音，把英文拼出来，马上知道对错。','拼对自动进下一题；拼错要照着正确拼写打一遍。','一个词每天最多算一次拼对，拼错就重新数。']],
-    errors:['错词本',['测验里错过的词都在这里。三个点表示连续几天拼对。','连续 3 天拼对会进“可移出”，移不移出由你自己决定。','点“练错词本”时轮流出题：练过次数少的先出，刚练过的排到后面，同一批词不会天天出现。','点一行展开，看错误记录、记法和例句。']],
+    errors:['错词本',['测验里错过的词都在这里。三个点表示连续几天拼对。','连续 3 天拼对会进“可移出”，移不移出由你自己决定。','点“练错词本”时轮流出题：练过次数少的先出，刚练过的排到后面，同一批词不会天天出现。','点一行展开，看错误记录、记法、例句，补好的词还有近义词和反义词。']],
     sync:['同步',['你的记录先存在这台设备上，再自动传到 GitHub。没网也能用，回头会补传。','右上角显示“已同步”就是全部传上去了。','每台设备第一次打开要贴一次令牌。']]
   };
   const GUIDE=['cards','cover','class','phrases','quiz','practice','errors','sync'];
