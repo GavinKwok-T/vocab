@@ -322,6 +322,10 @@ body.in-practice:not(.has-bar) .totop{bottom:calc(16px + env(safe-area-inset-bot
 .wg h3{margin:4px 2px 0;font-size:.8rem;letter-spacing:.06em;color:var(--muted);display:flex;align-items:center;gap:2px;min-height:30px}
 .cards,.rows{display:grid;grid-template-columns:minmax(0,1fr)}
 .cards{gap:8px}
+/* 今日要点: the AI's few explaining lines above a day's cards */
+.points{background:var(--paper);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:12px;padding:10px 14px 12px;min-width:0}
+.points h3{margin:0 0 6px;font-size:.8rem;letter-spacing:.06em;color:var(--accent)}
+.points ol{margin:0;padding-left:1.3em;display:grid;gap:6px;font-size:.9rem;line-height:1.6;overflow-wrap:anywhere}
 li.word{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:12px 12px 12px 14px;background:var(--paper);border:1px solid var(--rule);border-radius:14px}
 .ex,.exp{font-style:normal}
 .exzh{margin-left:34px}

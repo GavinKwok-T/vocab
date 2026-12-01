@@ -232,13 +232,14 @@
   const shown=new Set();
   const isCovered=(key,kind)=>mode===kind&&!shown.has(key+'|'+kind);
   const STAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
-  /* word family (family: ["persuasive adj. 有说服力的", …]) and collocations (colloc: ["persuade sb to do sth 说服某人做某事", …]);
-     both spell English forms, so they are covered with the card's other notes */
+  /* word family (family: ["persuasive adj. 有说服力的", …]), collocations (colloc: ["persuade sb to do sth 说服某人做某事", …]),
+     synonyms (syn: ["enhance 更正式，多说质量、能力", …]) and antonyms (ant: ["worsen 变糟", …]);
+     all spell English forms, so they are covered with the card's other notes */
   function xtraHtml(w,field,label,covered){
     const list=Array.isArray(w[field])?w[field].filter(Boolean):[];
     return list.length?`<span class="xtra${cover(covered,mode,'点开看'+label)}"><span><b>${label}</b>${list.map(esc).join('；')}</span></span>`:'';
   }
-  /* a card shows the word, IPA, meaning and example. Its notes (记法 = tip, 词族, 搭配) sit behind small chips: a tap on a
+  /* a card shows the word, IPA, meaning and example. Its notes (记法 = tip, 近义, 反义, 词族, 搭配) sit behind small chips: a tap on a
      chip opens them for this card, 展开详情 in the tool row opens them on every card.
      star: {doc, gi, wi} for 课堂 cards, which get the 想用 toggle */
   const detOpen=key=>detAll!==detTog.has(key);
@@ -250,8 +251,8 @@
     const key=(dayId||'')+'|'+w.w, coverEn=isCovered(key,'en'), coverZh=isCovered(key,'zh');
     cards.push({w,day:dayId,key});
     const starBtn=star?`<button class="starbtn" data-star="${esc(star.doc)}|${star.gi}|${star.wi}" aria-pressed="${!!w.star}" aria-label="想用：${esc(w.w)}">${STAR}<span>想用</span></button>`:'';
-    const fam=Array.isArray(w.family)?w.family.filter(Boolean):[], col=Array.isArray(w.colloc)?w.colloc.filter(Boolean):[];
-    const chips=[w.tip?I.bulb+'记法':'',fam.length?'词族 '+fam.length:'',col.length?'搭配 '+col.length:''].filter(Boolean), open=detOpen(key);
+    const list=f=>Array.isArray(w[f])?w[f].filter(Boolean):[], fam=list('family'), col=list('colloc'), syn=list('syn'), ant=list('ant');
+    const chips=[w.tip?I.bulb+'记法':'',syn.length?'近义 '+syn.length:'',ant.length?'反义 '+ant.length:'',fam.length?'词族 '+fam.length:'',col.length?'搭配 '+col.length:''].filter(Boolean), open=detOpen(key);
     return `<li class="word" data-ci="${cards.length-1}">
       <div class="main">
         <div class="wline"><span class="en${cover(coverEn,'en','点开看英文')}"><span>${esc(w.w)}</span></span>${posHtml(w)}${w.trap?'<span class="chip">易拼错</span>':''}${w.star&&!star?'<span class="chip want">想用</span>':''}${missSet&&missSet.has(w.w.toLowerCase())?'<span class="chip bad">错过</span>':''}${seenHtml(w)}</div>
@@ -261,7 +262,7 @@
         ${w.ex?`<span class="ex"><button class="speak small" data-say="${esc(w.ex)}"${dd} aria-label="朗读例句">${ICON}</button><span class="exs${cover(coverEn,'en','点开看例句')}"><span>${exHtml(w)}</span></span></span>`:''}
         ${w.ex&&w.exZh?`<span class="exzh${cover(coverZh,'zh','点开看中文')}"><span>${esc(w.exZh)}</span></span>`:''}
         ${chips.length?`<div class="chips">${chips.map(c=>`<button type="button" class="chipb" data-det="1" aria-expanded="${open}">${c}</button>`).join('')}</div>`:''}
-        ${open&&chips.length?`<div class="det">${w.tip?`<span class="tip${cover(coverEn||coverZh,mode,'点开看说明')}"><span>${esc(w.tip)}</span></span>`:''}${xtraHtml(w,'family','词族',coverEn||coverZh)}${xtraHtml(w,'colloc','搭配',coverEn||coverZh)}</div>`:''}
+        ${open&&chips.length?`<div class="det">${w.tip?`<span class="tip${cover(coverEn||coverZh,mode,'点开看说明')}"><span>${esc(w.tip)}</span></span>`:''}${xtraHtml(w,'syn','近义',coverEn||coverZh)}${xtraHtml(w,'ant','反义',coverEn||coverZh)}${xtraHtml(w,'family','词族',coverEn||coverZh)}${xtraHtml(w,'colloc','搭配',coverEn||coverZh)}</div>`:''}
       </div>
       <div class="acts"><button class="speak" data-say="${esc(w.w)}"${dd} aria-label="朗读 ${esc(w.w)}">${ICON}</button>${starBtn}</div>
     </li>`;
@@ -339,6 +340,9 @@
   const groupsHtml=(x,docId,opt={})=>{ let n=0; return (x.groups||[]).map((g,gi)=>{
     const lis=(g.words||[]).map((w,wi)=>{ n++; return opt.only&&!w.star?'':wordLi(w,n,'',docId,opt.star?{doc:docId,gi,wi}:null); }).join('');
     return lis?`<section class="wg">${groupHead(g.name)}<ol class="cards">${lis}</ol></section>`:''; }).join(''); };
+  /* 今日要点 (points: ["…", …]) at the top of a 课堂 or 单词 page: a few lines the AI writes while organising the day,
+     explaining its key ideas, to read before the cards. Never covered by 遮中文 / 遮英文: they explain, they are not tested */
+  const pointsHtml=x=>{ const p=Array.isArray(x.points)?x.points.filter(Boolean):[]; return p.length?`<section class="points"><h3>今日要点</h3><ol>${p.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>`:''; };
   /* 单词 and 课堂: the index beside the cards on a wide screen; on a phone the pager's 目录 swaps the cards for it */
   const twoPane=(index,body)=>`<div class="two${idxOpen?' idx-open':''}"><div class="side-idx">${index}</div><div class="pane">${body}</div></div>`;
 
@@ -350,7 +354,7 @@
     const index=idxHtml(byMonth([...days].reverse()),x=>`<li><button class="idx-row" data-go="day:${esc(x.id)}" aria-current="${x.id===d.id}"><span class="idx-k">Day ${x.day}</span><span class="idx-t">${esc(x.topic||'')}</span><span class="idx-m${lowScore(x.score)?' low':''}">${x.score?esc(x.score):esc(shortDate(x.date))}</span></button></li>`);
     const miss=missCount(d);
     const meta=`<div class="meta-row"><p class="meta">${esc(fmtDate(d.date))} · ${countOf(d)} 个词 · ${d.score?'测验 '+esc(d.score):'还没考'}${miss?' · 错过 '+miss+' 个':''}</p><button class="pill" data-prgo="day:${esc(d.id)}">${I.play}练这一天</button></div>`;
-    view.innerHTML=twoPane(index,head+meta+groupsHtml(d,d.id));
+    view.innerHTML=twoPane(index,head+meta+pointsHtml(d)+groupsHtml(d,d.id));
   }
 
   /* a photo in the 待整理 list: shown from this device's copy, or fetched once from the repository (fillThumbs) */
@@ -381,7 +385,7 @@
     const body=starOnly&&!st
       ?'<div class="empty"><strong>这一天还没有标“想用”的词</strong>点卡片右边的“☆ 想用”就能标上。</div>'
       :groupsHtml(c,c.id,{star:true,only:starOnly});
-    view.innerHTML=pend+twoPane(index,head+meta+body);
+    view.innerHTML=pend+twoPane(index,head+meta+pointsHtml(c)+body);
   }
 
   /* 短语: one set at a time with ‹ › and a 目录 grouped by level, like 单词. Not in the quiz: read, listen, cover and check */
@@ -1234,9 +1238,9 @@
   }
   /* everything the page used to explain in running text now opens from an ⓘ or the ? in the top bar */
   const HELP={
-    cards:['单词卡',['点喇叭听发音。一天的发音第一次播放要下载，之后就存在这台设备上。','例句里的每个词都能点，会弹出它在这句里的音标、意思和发音。','卡片下面的“记法”“词族”“搭配”点一下展开；工具栏的“展开详情”一次全部展开。','单词后面的小框是词性。红色的“错过”表示这个词在错词本里。']],
+    cards:['单词卡',['点喇叭听发音。一天的发音第一次播放要下载，之后就存在这台设备上。','例句里的每个词都能点，会弹出它在这句里的音标、意思和发音。','卡片下面的“记法”“近义”“反义”“词族”“搭配”点一下展开；工具栏的“展开详情”一次全部展开。','单词后面的小框是词性。红色的“错过”表示这个词在错词本里。']],
     cover:['遮住自测',['“遮中文”“遮英文”把一边盖住，点灰色块看答案。','点开一块，这张卡片同一边的内容一起打开。']],
-    class:['课堂',['课间点右上角“美 / 英”左边的绿色“＋”（电脑上写着“记一条”），把听到的词或句子记下来，拼错、只写读音都行。在哪一页都能点。','板书、单词测验、课本页：在“记一条”里点“拍照或选照片”，一次最多 9 张，可以不写字，选好是哪节课再点“记下”。照片会自动传上去（没网时先存在手机上），AI 整理课堂笔记时直接就能看到，不用再把照片发到聊天里。','目录里每天那一行显示当天老师给的词（没有就显示前几个词），方便找回某天学的词。','晚上跟 AI 说“整理课堂笔记”，整理好的会变成能听发音的卡片，按日期排。','卡片右边的“☆ 想用”：标了的词会进之后的测验，每次最多 5 个。']],
+    class:['课堂',['课间点右上角“美 / 英”左边的绿色“＋”（电脑上写着“记一条”），把听到的词或句子记下来，拼错、只写读音都行。在哪一页都能点。','板书、单词测验、课本页：在“记一条”里点“拍照或选照片”，一次最多 9 张，可以不写字，选好是哪节课再点“记下”。照片会自动传上去（没网时先存在手机上），AI 整理课堂笔记时直接就能看到，不用再把照片发到聊天里。','目录里每天那一行显示当天老师给的词（没有就显示前几个词），方便找回某天学的词。','晚上跟 AI 说“整理课堂笔记”，整理好的会变成能听发音的卡片，按日期排。','每天最上面的“今日要点”是 AI 整理时写的讲解：先读要点，再看卡片。第二天早上课间把前一天的卡片过一遍，用“遮中文”自己考自己。','卡片右边的“☆ 想用”：标了的词会进之后的测验，每次最多 5 个。']],
     phrases:['短语',['这里是常用短语：每个词都认识，连在一起意思却猜不出来。第一级全由简单词组成；后面几组是课上、听力练习和每日单词里碰到的短语。','短语不进每晚测验，有空就翻一组。看完一组点“这组学完了”，“今天”页会接着提醒下一组；点错了再点一次就取消。','学法：点上面的“遮中文”，先看英文、点喇叭听，说出意思，再点灰块核对。','卡片下面的“记法”写着什么时候用、容易和什么弄混。']],
     quiz:['每晚测验',['像一张卷子：看中文写英文，回车跳到下一题，交卷前可以随便改。','中途可以点“先停在这里”，回来接着写。','交卷后才显示对错。等右上角显示“已同步”，再回到 AI 的会话说“考完了”。','判分严格：多一个 s、少一个连字符都算错。']],
     practice:['拼写练习',['看中文或听发音，把英文拼出来，马上知道对错。','拼对自动进下一题；拼错要照着正确拼写打一遍。','一个词每天最多算一次拼对，拼错就重新数。']],
