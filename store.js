@@ -54,16 +54,28 @@
   };
 
   /* ── GitHub ── */
+  /* every request gives up after a while. A request the phone froze while the page was in the background (an upload
+     cut off half way) would otherwise never finish or fail, and hold up everything queued behind it until the page was
+     reloaded (2026-12-08: the second of two photos sat on the phone for 17 minutes). An upload gets 30 s plus about
+     1 s for every 30 KB it sends; a download 45 s, an audio pack 2 minutes */
   async function gh(path,o){
     o=o||{};
     const h={Accept:o.raw||o.bin?'application/vnd.github.raw+json':'application/vnd.github+json'};
     if(token) h.Authorization='Bearer '+token;
     if(o.body) h['Content-Type']='application/json';
-    let r;
-    try{ r=await fetch(CFG.api+path,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined,cache:'no-store'}); }
-    catch(e){ const err=new Error('offline'); err.offline=true; throw err; }
-    if(!r.ok){ const err=new Error('GitHub '+r.status); err.status=r.status; try{ err.detail=String((await r.json()).message||''); }catch(e){} throw err; }
-    return o.bin?r.arrayBuffer():o.raw?r.text():r.json();
+    const body=o.body?JSON.stringify(o.body):undefined;
+    const ms=o.timeout||(body?30000+Math.round(body.length/30):o.bin?120000:45000);
+    const ac=typeof AbortController==='function'?new AbortController():null;
+    const timer=ac?setTimeout(()=>ac.abort(),ms):0;
+    const lost=()=>{ const err=new Error(ac&&ac.signal.aborted?'timeout':'offline'); err.offline=true; return err; };
+    try{
+      let r;
+      try{ r=await fetch(CFG.api+path,{method:o.method||'GET',headers:h,body,cache:'no-store',signal:ac?ac.signal:undefined}); }
+      catch(e){ throw lost(); }
+      if(!r.ok){ const err=new Error('GitHub '+r.status); err.status=r.status; try{ err.detail=String((await r.json()).message||''); }catch(e){} throw err; }
+      try{ return await (o.bin?r.arrayBuffer():o.raw?r.text():r.json()); }
+      catch(e){ if(ac&&ac.signal.aborted) throw lost(); throw e; }
+    }finally{ clearTimeout(timer); }
   }
   function b64(str){ const b=new TextEncoder().encode(str); let s=''; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); }
   function unb64(s){ const bin=atob(String(s||'').replace(/\s/g,'')), b=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return new TextDecoder().decode(b); }
@@ -461,6 +473,9 @@
     else{ if(Date.now()-lastRefresh>60000) refresh(); if(anyDirty()) sync(); }
   });
   window.addEventListener('online',()=>{ if(token){ refresh(); if(anyDirty()) sync(); } });
+  /* back on the page (from the back/forward cache, or from another app on a phone): carry on with what is still waiting */
+  window.addEventListener('pageshow',e=>{ if(token&&e.persisted){ if(Date.now()-lastRefresh>60000) refresh(); if(anyDirty()) sync(); } });
+  window.addEventListener('focus',()=>{ if(token&&anyDirty()) sync(); });
   window.addEventListener('pagehide',()=>{ persistNow(); });
   /* anything left on this device for two minutes (a practice left half way) goes up by itself */
   setInterval(()=>{ if(token&&!syncing&&anyDirty()&&st.dirtySince&&Date.now()-st.dirtySince>120000) sync(); },30000);

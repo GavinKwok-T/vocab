@@ -102,7 +102,7 @@
     u.onend=u.onerror=()=>{ if(btn) btn.classList.remove('on'); };
     synth.speak(u);
   }
-  let tt; function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');} (document.querySelector('dialog[open]')||document.body).appendChild(t); t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,2600); }
+  let tt; function toast(msg,ms){ let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');} (document.querySelector('dialog[open]')||document.body).appendChild(t); t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,ms||2600); }
 
   /* controls */
   function setPressed(ids,on){ ids.forEach(id=>$('#'+id).setAttribute('aria-pressed',id===on)); }
@@ -1183,7 +1183,7 @@
         if(withPh){ data.photos=capPhotos.map((p,i)=>`state/photos/${data.date}/${id}-${i+1}.${p.ext||'jpg'}`); for(let i=0;i<n;i++) await Store.addPhoto(data.photos[i],capPhotos[i].blob); }
         Store.addNote(data,id); inbox=Store.inbox;
         tx.value=''; nt.value=''; capStar=false; clearCapPhotos(); syncCap(); render();
-        toast(withPh?`记下了，${n} 张照片会自动传上去`:'记下了'); tx.focus();
+        toast(withPh?`记下了，正在传 ${n} 张照片。右上角变成“已同步”之前，先别离开这个页面`:'记下了',withPh?6000:0); tx.focus();
       }finally{ go.disabled=false; }
     }
   });
@@ -1227,7 +1227,32 @@
   function syncBadge(){
     const s=Store.status, on=Store.hasToken();
     $('#sync-btn').dataset.k=!on?'off':s.state==='auth'?'bad':s.syncing?'busy':s.pending?(s.offline||s.error?'bad':'busy'):s.offline?'off':'ok';
-    $('#sync-txt').textContent=!on?'未连接':s.state==='auth'?'令牌失效':s.syncing?(s.photos?'正在传照片':'正在同步'):s.pending?(s.photos?`${s.photos} 张照片待传`:`${s.pending} 项待同步`):s.offline?'离线':s.state==='loading'?'读取中':'已同步';
+    $('#sync-txt').textContent=!on?'未连接':s.state==='auth'?'令牌失效':s.syncing?(s.photos?`正在传照片（剩 ${s.photos} 张）`:'正在同步'):s.pending?(s.photos?`${s.photos} 张照片待传`:`${s.pending} 项待同步`):s.offline?'离线':s.state==='loading'?'读取中':'已同步';
+  }
+  /* photos only go up while this page is open (2026-12-08: he left the page right after 记下, and the second photo
+     waited on the phone until he came back and reloaded). While photos are going up, keep the screen on, and say
+     when everything is up, so he knows he can leave */
+  let phBusy=false, wake=null, waking=false, wantWake=false;
+  async function holdAwake(on){
+    wantWake=on;
+    if(on){
+      if(wake||waking||document.visibilityState!=='visible'||!(navigator.wakeLock&&navigator.wakeLock.request)) return;
+      waking=true;
+      try{ const w=await navigator.wakeLock.request('screen'); w.addEventListener('release',()=>{ if(wake===w) wake=null; }); wake=w; if(!wantWake) holdAwake(false); }
+      catch(e){}
+      finally{ waking=false; }
+    }else if(wake){ const w=wake; wake=null; try{ await w.release(); }catch(e){} }
+  }
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&wantWake) holdAwake(true); });
+  function photoWatch(){
+    const s=Store.status;
+    if((s.photos||0)>0) phBusy=true;
+    else if(phBusy&&!s.pending&&!s.syncing){
+      phBusy=false;
+      toast(s.warn&&/照片/.test(s.warn)?s.warn:'照片和笔记都传上去了，可以离开这个页面了',4000);
+      try{ if(navigator.vibrate&&(!navigator.userActivation||navigator.userActivation.hasBeenActive)) navigator.vibrate(80); }catch(e){}
+    }
+    holdAwake(phBusy);
   }
   let dlgKind='', latest=null;
   function settingsHtml(){
@@ -1296,7 +1321,7 @@
   }
   Store.on(type=>{
     if(type==='status'){
-      syncBadge(); refreshDlg();
+      syncBadge(); refreshDlg(); photoWatch();
       if(!Store.ready){ if(!($('#tok')&&['setup','auth'].includes(Store.status.state))) render(); }
       else if((pview&&practice&&practice.done)||(sec==='today'&&!pview&&!q.trim())) render();   /* the "已同步" lines */
       return;
